@@ -105,7 +105,17 @@ Wrapped SOL is a special case in the sell test: it is redeemable 1:1 for native 
 
 ## Screenshots
 
-Screenshots from live data are added under `docs/` before submission (see the demo video for a full walkthrough). Live end-to-end test output for USDC, wrapped SOL, BONK, a fresh pump.fun token, and error cases is in [TEST-RESULTS.md](TEST-RESULTS.md).
+All screenshots are real renders against live mainnet data (11 December 2026), not mockups.
+
+![SwapShield home: paste a mint, or check a token you hold](docs/01-home.png)
+
+![BONK report: 96/100, Safe to swap, with live CoinGecko figures](docs/02-bonk-safe.png)
+
+![A memecoin minutes after launch: 0/100, High risk. Liquidity, market age, and sell-route checks all fail](docs/04-fresh-high-risk.png)
+
+![Read-only wallet lookup listing held tokens, click one to check it](docs/05-wallet-tokens.png)
+
+Live end-to-end test output for USDC, wrapped SOL, BONK, a fresh pump.fun token, and error cases is in [TEST-RESULTS.md](TEST-RESULTS.md).
 
 ## License
 

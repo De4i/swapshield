@@ -194,11 +194,15 @@ function renderReport(r) {
   const t = r.token || {};
   $('tokName').textContent = t.name ? `${t.name}${t.symbol ? ' (' + t.symbol + ')' : ''}` : 'Unknown token';
   $('tokMint').textContent = r.mint;
-  if (t.image) { $('tokImg').src = t.image; $('tokImg').classList.remove('hidden'); }
-  else $('tokImg').classList.add('hidden');
+  const img = $('tokImg');
+  img.onerror = () => img.classList.add('hidden');
+  if (t.image) { img.src = t.image; img.classList.remove('hidden'); }
+  else img.classList.add('hidden');
 
   $('stPrice').textContent = fmtPrice(t.priceUsd);
-  $('stLiq').textContent = fmtUsd(t.totalReserveUsd);
+  // Token-level reserve is null for brand-new tokens; fall back to the
+  // deepest pool's reserve, matching the liquidity check's figure.
+  $('stLiq').textContent = fmtUsd(t.totalReserveUsd ?? r.topPool?.liquidityUsd);
   $('stMcap').textContent = fmtUsd(t.marketCapUsd);
   $('stFdv').textContent = fmtUsd(t.fdvUsd);
   $('stVol').textContent = fmtUsd(t.volume24hUsd);
