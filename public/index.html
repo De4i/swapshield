@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SwapShield: pre-swap Solana token security checker</title>
+<meta name="description" content="Paste a Solana token mint and get a transparent pre-swap safety verdict built from live CoinGecko onchain data, Solana RPC, and a real Jupiter sell test.">
+<style>
+  :root {
+    --bg: #0b0f17; --panel: #121826; --panel2: #171f31; --line: #24304a;
+    --text: #e8edf7; --muted: #93a1bb; --accent: #38e1a5;
+    --pass: #2fbf71; --warn: #f5a524; --fail: #f31260; --unknown: #7d8aa5;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 28px 18px 60px; }
+  header h1 { font-size: 34px; margin: 0 0 6px; letter-spacing: -.5px; }
+  header h1 .shield { color: var(--accent); }
+  header p { color: var(--muted); margin: 0 0 22px; max-width: 640px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-bottom: 16px; }
+  label { font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+  input[type="text"] { flex: 1 1 320px; background: var(--panel2); border: 1px solid var(--line); color: var(--text); border-radius: 10px; padding: 12px 14px; font: 14px ui-monospace, SFMono-Regular, Menlo, monospace; }
+  input[type="text"]:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  button { background: var(--accent); color: #06281c; border: 0; border-radius: 10px; padding: 12px 20px; font-weight: 700; cursor: pointer; }
+  button.secondary { background: var(--panel2); color: var(--text); border: 1px solid var(--line); font-weight: 600; }
+  button:disabled { opacity: .55; cursor: wait; }
+  .examples { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; align-items: center; }
+  .examples span { color: var(--muted); font-size: 13px; }
+  .chip-btn { background: transparent; border: 1px solid var(--line); color: var(--text); padding: 6px 12px; border-radius: 999px; font-weight: 600; font-size: 13px; }
+  .chip-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .error { display: none; background: #2b1220; border: 1px solid var(--fail); color: #ffb3c9; border-radius: 10px; padding: 12px 14px; margin-top: 14px; }
+  .token-head { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  .token-head img { width: 48px; height: 48px; border-radius: 50%; background: var(--panel2); }
+  .token-head h2 { margin: 0; font-size: 24px; }
+  .token-head .mint { color: var(--muted); font: 12px ui-monospace, Menlo, monospace; word-break: break-all; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-top: 16px; }
+  .stat { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .stat .k { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  .stat .v { font-size: 17px; font-weight: 700; margin-top: 2px; }
+  .verdict { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+  .score-ring { width: 104px; height: 104px; border-radius: 50%; display: grid; place-items: center; flex: 0 0 auto; }
+  .score-ring .inner { width: 84px; height: 84px; border-radius: 50%; background: var(--panel); display: grid; place-items: center; text-align: center; }
+  .score-num { font-size: 28px; font-weight: 800; line-height: 1; }
+  .score-lbl { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+  .verdict h3 { margin: 0 0 4px; font-size: 26px; }
+  .verdict p { margin: 0; color: var(--muted); max-width: 560px; }
+  .safe { color: var(--pass); } .caution { color: var(--warn); } .risk { color: var(--fail); }
+  .check { display: grid; grid-template-columns: 92px 1fr; gap: 12px; padding: 13px 0; border-top: 1px solid var(--line); }
+  .check:first-of-type { border-top: 0; }
+  .badge { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; border-radius: 999px; padding: 4px 10px; height: fit-content; text-align: center; }
+  .badge.pass { background: rgba(47,191,113,.15); color: var(--pass); border: 1px solid var(--pass); }
+  .badge.warn { background: rgba(245,165,36,.13); color: var(--warn); border: 1px solid var(--warn); }
+  .badge.fail { background: rgba(243,18,96,.13); color: var(--fail); border: 1px solid var(--fail); }
+  .badge.unknown { background: rgba(125,138,165,.13); color: var(--unknown); border: 1px solid var(--unknown); }
+  .check h4 { margin: 0 0 2px; font-size: 16px; }
+  .check .figure { font: 13px ui-monospace, Menlo, monospace; color: var(--accent); word-break: break-all; }
+  .check p { margin: 4px 0 6px; color: var(--muted); font-size: 14px; }
+  .check a, .src a { color: #7cc4ff; font-size: 13px; }
+  .wallet-tokens { display: grid; gap: 8px; margin-top: 12px; }
+  .wallet-token { display: flex; justify-content: space-between; gap: 10px; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; cursor: pointer; text-align: left; color: var(--text); font-weight: 500; width: 100%; }
+  .wallet-token:hover { border-color: var(--accent); }
+  .wallet-token .m { font: 12px ui-monospace, Menlo, monospace; color: var(--muted); word-break: break-all; }
+  .muted { color: var(--muted); font-size: 14px; }
+  .warnings { background: #241b08; border: 1px solid var(--warn); border-radius: 10px; padding: 12px 14px; margin-top: 12px; color: #ffd9a0; font-size: 14px; }
+  footer { color: var(--muted); font-size: 13px; margin-top: 26px; }
+  footer a { color: #7cc4ff; }
+  .hidden { display: none !important; }
+  @media (max-width: 560px) { .check { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1><span class="shield">Swap</span>Shield</h1>
+    <p>Before you swap, check whether you can sell. SwapShield runs a real Jupiter sell test and grades mint and freeze authority, liquidity, pool age, and holder concentration from live CoinGecko onchain data and Solana RPC. Every figure links to its source.</p>
+  </header>
+
+  <section class="card">
+    <label for="mint">Solana token mint</label>
+    <div class="row">
+      <input type="text" id="mint" placeholder="Paste a mint address, e.g. EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v" autocomplete="off" spellcheck="false">
+      <button id="checkBtn">Check token</button>
+    </div>
+    <div class="examples">
+      <span>Try:</span>
+      <button class="chip-btn" data-mint="EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v">USDC</button>
+      <button class="chip-btn" data-mint="So11111111111111111111111111111111111111112">Wrapped SOL</button>
+      <button class="chip-btn" data-mint="DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263">BONK</button>
+    </div>
+    <div class="error" id="errorBox"></div>
+  </section>
+
+  <section class="card">
+    <label>Or check a token you hold (read-only)</label>
+    <div class="row">
+      <button class="secondary" id="connectBtn">Connect Phantom wallet</button>
+      <input type="text" id="walletAddr" placeholder="...or paste any wallet address" autocomplete="off" spellcheck="false">
+      <button class="secondary" id="loadWalletBtn">Load tokens</button>
+    </div>
+    <p class="muted" id="walletStatus">Wallet connect is read-only. SwapShield never asks you to sign a transaction.</p>
+    <div class="wallet-tokens" id="walletTokens"></div>
+  </section>
+
+  <main id="result" class="hidden">
+    <section class="card">
+      <div class="token-head">
+        <img id="tokImg" alt="" class="hidden">
+        <div>
+          <h2 id="tokName">Token</h2>
+          <div class="mint" id="tokMint"></div>
+        </div>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="k">Price</div><div class="v" id="stPrice">-</div></div>
+        <div class="stat"><div class="k">Liquidity (reserve)</div><div class="v" id="stLiq">-</div></div>
+        <div class="stat"><div class="k">Market cap</div><div class="v" id="stMcap">-</div></div>
+        <div class="stat"><div class="k">FDV</div><div class="v" id="stFdv">-</div></div>
+        <div class="stat"><div class="k">24h volume</div><div class="v" id="stVol">-</div></div>
+        <div class="stat"><div class="k">24h change</div><div class="v" id="stChange">-</div></div>
+        <div class="stat"><div class="k">Top pool</div><div class="v" id="stPool">-</div></div>
+        <div class="stat"><div class="k">Market age (oldest pool)</div><div class="v" id="stPoolAge">-</div></div>
+        <div class="stat"><div class="k">Holders</div><div class="v" id="stHolders">-</div></div>
+      </div>
+      <div class="warnings hidden" id="warningsBox"></div>
+    </section>
+
+    <section class="card">
+      <div class="verdict">
+        <div class="score-ring" id="scoreRing"><div class="inner"><div><div class="score-num" id="scoreNum">-</div><div class="score-lbl">/ 100</div></div></div></div>
+        <div>
+          <h3 id="verdictText">-</h3>
+          <p id="verdictWhy"></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <label>Checks, with figures and sources</label>
+      <div id="checksList"></div>
+      <p class="muted" id="sellTestLine"></p>
+      <p class="muted" id="checkedAt"></p>
+    </section>
+  </main>
+
+  <footer>
+    <p>Onchain market data by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a> (public onchain data via GeckoTerminal; CoinGecko Pro API when a key is configured). Authorities and balances from Solana mainnet RPC. Sell test quotes by <a href="https://jup.ag" target="_blank" rel="noopener">Jupiter</a>.</p>
+    <p>SwapShield checks swap safety: sellability, liquidity, authorities, concentration. It is not financial advice and does not judge whether a token is a good investment. Built during the Superteam x CoinGecko Long Tail hackathon, December 2026.</p>
+  </footer>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const fmtUsd = (v) => {
+  if (v === null || v === undefined) return 'unknown';
+  if (Math.abs(v) >= 1e9) return '$' + (v / 1e9).toFixed(2) + 'B';
+  if (Math.abs(v) >= 1e6) return '$' + (v / 1e6).toFixed(2) + 'M';
+  if (Math.abs(v) >= 1e3) return '$' + (v / 1e3).toFixed(1) + 'K';
+  return '$' + v.toFixed(2);
+};
+const fmtPrice = (v) => {
+  if (v === null || v === undefined) return 'unknown';
+  if (v >= 1) return '$' + v.toFixed(4);
+  if (v >= 0.01) return '$' + v.toFixed(6);
+  return '$' + v.toPrecision(4);
+};
+const shortAddr = (a) => a && a.length > 14 ? a.slice(0, 6) + '...' + a.slice(-4) : (a || '');
+
+function showError(msg) {
+  const box = $('errorBox');
+  box.textContent = msg;
+  box.style.display = 'block';
+}
+function hideError() { $('errorBox').style.display = 'none'; }
+
+async function runCheck(mint) {
+  hideError();
+  const btn = $('checkBtn');
+  btn.disabled = true; btn.textContent = 'Checking...';
+  try {
+    const res = await fetch('/api/check?mint=' + encodeURIComponent(mint));
+    const data = await res.json();
+    if (!res.ok) { showError(data.error || 'Check failed.'); return; }
+    renderReport(data);
+  } catch (e) {
+    showError('Could not reach the SwapShield server. Is it running?');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Check token';
+  }
+}
+
+function renderReport(r) {
+  $('result').classList.remove('hidden');
+  const t = r.token || {};
+  $('tokName').textContent = t.name ? `${t.name}${t.symbol ? ' (' + t.symbol + ')' : ''}` : 'Unknown token';
+  $('tokMint').textContent = r.mint;
+  if (t.image) { $('tokImg').src = t.image; $('tokImg').classList.remove('hidden'); }
+  else $('tokImg').classList.add('hidden');
+
+  $('stPrice').textContent = fmtPrice(t.priceUsd);
+  $('stLiq').textContent = fmtUsd(t.totalReserveUsd);
+  $('stMcap').textContent = fmtUsd(t.marketCapUsd);
+  $('stFdv').textContent = fmtUsd(t.fdvUsd);
+  $('stVol').textContent = fmtUsd(t.volume24hUsd);
+  $('stChange').textContent = t.priceChange24hPct === null || t.priceChange24hPct === undefined
+    ? 'unknown' : (t.priceChange24hPct >= 0 ? '+' : '') + t.priceChange24hPct.toFixed(2) + '%';
+  $('stPool').textContent = r.topPool ? (r.topPool.name || shortAddr(r.topPool.address)) : 'none indexed';
+  $('stPoolAge').textContent = r.topPool && r.topPool.marketAgeDays !== null && r.topPool.marketAgeDays !== undefined
+    ? (r.topPool.marketAgeDays >= 1 ? Math.floor(r.topPool.marketAgeDays) + ' days' : (r.topPool.marketAgeDays * 24).toFixed(1) + ' hours')
+    : 'unknown';
+  $('stHolders').textContent = t.holderCount === null || t.holderCount === undefined
+    ? 'unknown' : t.holderCount.toLocaleString();
+
+  const warnBox = $('warningsBox');
+  if (r.warnings && r.warnings.length) {
+    warnBox.classList.remove('hidden');
+    warnBox.innerHTML = '<strong>Partial data:</strong><br>' + r.warnings.map(w => escapeHtml(w)).join('<br>');
+  } else warnBox.classList.add('hidden');
+
+  $('scoreNum').textContent = r.score;
+  const cls = r.verdict === 'Safe to swap' ? 'safe' : r.verdict === 'Caution' ? 'caution' : 'risk';
+  const color = r.verdict === 'Safe to swap' ? 'var(--pass)' : r.verdict === 'Caution' ? 'var(--warn)' : 'var(--fail)';
+  $('scoreRing').style.background = `conic-gradient(${color} ${r.score * 3.6}deg, var(--panel2) 0deg)`;
+  const vt = $('verdictText');
+  vt.textContent = r.verdict;
+  vt.className = cls;
+  const fails = r.checks.filter(c => c.status === 'fail').map(c => c.title.toLowerCase());
+  const warns = r.checks.filter(c => c.status === 'warn').map(c => c.title.toLowerCase());
+  let why = `Safety score ${r.score}/100 with ${r.confidence} confidence (${r.unknownChecks} of ${r.checks.length} checks unknown).`;
+  if (fails.length) why += ' Failed: ' + fails.join(', ') + '.';
+  if (warns.length) why += ' Warnings: ' + warns.join(', ') + '.';
+  if (!fails.length && !warns.length) why += ' All checks passed.';
+  $('verdictWhy').textContent = why;
+
+  $('checksList').innerHTML = r.checks.map(c => `
+    <div class="check">
+      <span class="badge ${c.status}">${c.status}</span>
+      <div>
+        <h4>${escapeHtml(c.title)}</h4>
+        <div class="figure">${escapeHtml(c.figure)}</div>
+        <p>${escapeHtml(c.detail)}</p>
+        <span class="src"><a href="${c.source.url}" target="_blank" rel="noopener">Source: ${escapeHtml(c.source.label)}</a>${c.deduction ? ` &middot; <span class="muted">-${c.deduction} points</span>` : ''}</span>
+      </div>
+    </div>`).join('');
+
+  const st = r.sellTest || {};
+  let line = '';
+  if (st.routeFound === true && st.outAmountSol !== null && st.outAmountSol !== undefined) {
+    line = `Sell test: ${st.inAmountUi} tokens (about $10 at market) quoted to ${st.outAmountSol.toFixed(6)} SOL` +
+      (st.effectivePriceUsd ? `, effective price ${fmtPrice(st.effectivePriceUsd)} vs market ${fmtPrice(st.marketPriceUsd)}` : '') +
+      (st.deviationPct !== null && st.deviationPct !== undefined ? `, deviation ${st.deviationPct.toFixed(2)}%` : '') +
+      (st.routeLabels && st.routeLabels.length ? `, route: ${st.routeLabels.join(', ')}` : '') + '.';
+  } else if (st.reason) line = 'Sell test: ' + st.reason;
+  $('sellTestLine').textContent = line;
+  $('checkedAt').textContent = 'Checked at ' + new Date(r.checkedAt).toLocaleString() + '. Data: ' + r.dataSources.coingecko + '; Solana RPC; Jupiter quote API.';
+  $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+$('checkBtn').addEventListener('click', () => {
+  const mint = $('mint').value.trim();
+  if (!mint) { showError('Paste a mint address first.'); return; }
+  runCheck(mint);
+});
+$('mint').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('checkBtn').click(); });
+document.querySelectorAll('.chip-btn').forEach(b => b.addEventListener('click', () => {
+  $('mint').value = b.dataset.mint;
+  runCheck(b.dataset.mint);
+}));
+
+// ---- read-only wallet connect ----
+async function loadWallet(address) {
+  const status = $('walletStatus');
+  const list = $('walletTokens');
+  status.textContent = 'Loading token accounts for ' + shortAddr(address) + '...';
+  list.innerHTML = '';
+  try {
+    const res = await fetch('/api/wallet?address=' + encodeURIComponent(address));
+    const data = await res.json();
+    if (!res.ok) { status.textContent = data.error || 'Failed to load wallet tokens.'; return; }
+    if (!data.tokens.length) { status.textContent = 'No SPL token balances found for this wallet.'; return; }
+    status.textContent = `Wallet ${shortAddr(address)} holds ${data.tokens.length} token(s) with a balance (top 20 by amount). Click one to run the safety check.`;
+    list.innerHTML = data.tokens.map(t => `
+      <button class="wallet-token" data-mint="${t.mint}">
+        <span><span class="m">${t.mint}</span></span>
+        <span>${t.uiAmount.toLocaleString(undefined, { maximumFractionDigits: 6 })}</span>
+      </button>`).join('');
+    list.querySelectorAll('.wallet-token').forEach(el => el.addEventListener('click', () => {
+      $('mint').value = el.dataset.mint;
+      runCheck(el.dataset.mint);
+    }));
+  } catch (e) {
+    status.textContent = 'Could not reach the SwapShield server.';
+  }
+}
+
+$('connectBtn').addEventListener('click', async () => {
+  const provider = window.solana;
+  if (!provider || !provider.isPhantom) {
+    $('walletStatus').textContent = 'Phantom wallet not detected in this browser. Install Phantom, or paste a wallet address instead.';
+    return;
+  }
+  try {
+    const resp = await provider.connect();
+    const address = resp.publicKey.toString();
+    $('walletAddr').value = address;
+    $('walletStatus').textContent = 'Connected (read-only): ' + shortAddr(address);
+    loadWallet(address);
+  } catch (e) {
+    $('walletStatus').textContent = 'Wallet connection was declined.';
+  }
+});
+$('loadWalletBtn').addEventListener('click', () => {
+  const address = $('walletAddr').value.trim();
+  if (!address) { $('walletStatus').textContent = 'Paste a wallet address first.'; return; }
+  loadWallet(address);
+});
+</script>
+</body>
+</html>

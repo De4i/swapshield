@@ -1,0 +1,9 @@
+{
+  "name": "swapshield",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "SwapShield: pre-swap Solana token security checker powered by CoinGecko onchain data",
+  "engines": { "node": ">=18" },
+  "scripts": { "start": "node server.mjs" }
+}

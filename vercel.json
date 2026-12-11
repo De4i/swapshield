@@ -1,0 +1,6 @@
+{
+  "functions": {
+    "api/check.js": { "maxDuration": 60 },
+    "api/wallet.js": { "maxDuration": 60 }
+  }
+}
