@@ -12,6 +12,8 @@ Every check shows its actual figure and links to its source (GeckoTerminal, Sols
 
 Built during the Superteam x CoinGecko **Long Tail** hackathon (December 2026), Consumer Apps track.
 
+**Live demo: https://swapshield-nu.vercel.app**
+
 ## Run it
 
 Requirements: Node.js 18 or newer (uses the built-in HTTP server and global `fetch`). No dependencies, no `npm install`.
