@@ -14,6 +14,8 @@ Built during the Superteam x CoinGecko **Long Tail** hackathon (December 2026), 
 
 **Live demo: https://swapshield-nu.vercel.app**
 
+**Demo video (2:09): https://youtu.be/-jgy2EU6LWQ**
+
 ## Run it
 
 Requirements: Node.js 18 or newer (uses the built-in HTTP server and global `fetch`). No dependencies, no `npm install`.
